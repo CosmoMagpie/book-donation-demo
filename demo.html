@@ -15,7 +15,6 @@
       --soft: #fbe8eb;
       --muted: #6b6265;
       --line: #eee6e8;
-      --green: #236951;
     }
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; }
@@ -71,21 +70,40 @@
       margin: 2px 0 0; padding: 0; list-style: none;
     }
     .donation-steps li { display: grid; justify-items: center; gap: 6px; font-size: .8125rem; font-weight: 650; color: #652d3c; }
+    .donation-steps.in-progress li:not([aria-current]) { color: #795f68; font-weight: 400; }
+    .donation-steps.in-progress li:not([aria-current]) .step-icon { color: #936e7b; }
     .step-icon {
       display: grid; place-items: center; width: 29px; height: 29px;
       color: #9b334c; font: 700 1.15rem/1 system-ui, sans-serif;
     }
-    .need-bar {
-      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-      gap: 7px; padding: 9px 0; text-align: left;
-      border-block: 1px solid #ebd9e0; font-size: .8125rem;
+    .btn.need-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      text-align: left; padding: 10px 12px; background: #fff6f8; border-color: #edccd7;
     }
-    .need-bar strong { font-size: .875rem; }
-    .need-label { color: #8e2840; font-weight: 700; white-space: nowrap; }
-    .need-count { color: #8e2840; font-weight: 700; white-space: nowrap; }
+    .need-count { white-space: nowrap; }
+    .need-categories { list-style: none; padding: 0; margin: 0; }
+    .need-categories li { padding: 11px 0; border-top: 1px solid var(--line); }
     .home-actions { display: grid; gap: 12px; padding-top: 12px; }
     .home-actions .field { text-align: left; }
     .home-minimum { margin-top: 2px; color: var(--muted); font-size: .8125rem; }
+    .books-content { padding: 21px 16px; gap: 20px; }
+    .book-search { display: grid; gap: 12px; padding: 0 5px; }
+    .book-summary { font-size: 1.05rem; }
+    .book-summary strong { color: #a9243c; }
+    .book-row { display: grid; grid-template-columns: 33px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+    .book-cover {
+      height: 44px; border: 1px solid #edc4ce; border-left: 4px solid #c0677e;
+      background: linear-gradient(#f5dce5 70%, #eeb7c7 70%);
+    }
+    dialog {
+      width: min(calc(100% - 32px), 350px); max-width: none; padding: 21px;
+      border: 1px solid #ecd7df; background: #fff; color: inherit;
+      box-shadow: 0 10px 30px #39212a28;
+    }
+    dialog::backdrop { background: #28212870; }
+    .match-content { display: grid; gap: 12px; }
+    .match-flower { color: var(--red); font-size: 1.85rem; line-height: 1; }
+    .match-content .actions { justify-content: flex-end; }
     .detail { font-size: .875rem; color: var(--muted); }
     .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .line > :first-child { min-width: 0; }
@@ -99,12 +117,6 @@
     .btn.full { width: 100%; }
     .btn.compact { min-height: 36px; padding-inline: 8px; }
     .btn:hover:not(:disabled) { filter: brightness(.96); }
-    .tag {
-      display: inline-block; width: fit-content; max-width: 100%;
-      color: #645659; font-size: .8125rem; font-weight: 650;
-    }
-    .tag.good { color: var(--green); }
-    .tag.warn { color: #92283b; }
     .field { display: grid; gap: 6px; font-size: .875rem; font-weight: 650; }
     input:not([type="checkbox"]), select {
       width: 100%; min-width: 0; min-height: 43px; padding: 8px 10px;
@@ -147,15 +159,16 @@
 
     const NEED = {
       project: "青禾小学图书室",
+      categories: ["低年级自然科普", "低年级图画书"],
       target: 20,
       alreadyReceived: 12,
       maxSameEdition: 2
     };
     const BOOKS = {
-      "9787554575123": { title: "飞蛾：自然选择的故事", category: "一至二年级 · 自然科普", priority: true },
-      "9787513345248": { title: "第一次去图书馆", category: "一至二年级 · 图画书" },
-      "9787571518967": { title: "星期六图书馆", category: "一至二年级 · 人文阅读" },
-      "9787571516833": { title: "从前有座山", category: "低年级 · 图画书" }
+      "9787554575123": { title: "飞蛾：自然选择的故事", category: "低年级自然科普" },
+      "9787513345248": { title: "第一次去图书馆", category: "低年级图画书" },
+      "9787571518967": { title: "星期六图书馆", category: "低年级人文阅读" },
+      "9787571516833": { title: "从前有座山", category: "低年级图画书" }
     };
     const STATUS = {
       reserved: "已预约，待到仓检查", checking: "已到仓，部分书待复核",
@@ -172,7 +185,7 @@
     function initialState() {
       return {
         view: "home", input: "", lookup: null, draft: [], orders: [],
-        nextCopy: 1, orderId: null, institutionId: null, selfChecked: false
+        nextCopy: 1, orderId: null, institutionId: null
       };
     }
 
@@ -186,10 +199,6 @@
       return `<button type="button" class="btn ${style}" ${attributes}>${text}</button>`;
     }
 
-    function tag(text, tone = "") {
-      return `<span class="tag ${tone}">${text}</span>`;
-    }
-
     function findOrder(id) {
       return state.orders.find(order => order.id === id);
     }
@@ -200,14 +209,14 @@
       return total % 10 === 0;
     }
 
-    function priorityCounts() {
+    function demandCounts() {
       let received = NEED.alreadyReceived;
       let held = 0;
       const byEdition = {};
       for (const order of state.orders) {
         if (order.status === "cancelled") continue;
         for (const copy of order.copies) {
-          if (copy.plan !== "priority" || copy.inspection === "fail" || copy.received === false) continue;
+          if (copy.inspection === "fail" || copy.received === false) continue;
           byEdition[copy.isbn] = (byEdition[copy.isbn] || 0) + 1;
           if (copy.received === true) received++;
           else held++;
@@ -216,74 +225,93 @@
       return { received, held, byEdition, available: Math.max(0, NEED.target - received - held) };
     }
 
-    function planDraft() {
-      const capacity = priorityCounts();
-      return state.draft.filter(copy => BOOKS[copy.isbn] && !copy.removed).map(copy => {
-        const editionCount = capacity.byEdition[copy.isbn] || 0;
-        const priority = BOOKS[copy.isbn].priority && capacity.available > 0 && editionCount < NEED.maxSameEdition;
-        if (priority) {
-          capacity.available--;
-          capacity.byEdition[copy.isbn] = editionCount + 1;
-        }
-        return { ...copy, plan: priority ? "priority" : "regular" };
-      });
+    function addedCopies(isbn) {
+      return state.draft.filter(copy => copy.isbn === isbn).length;
+    }
+
+    function matchError(isbn) {
+      if (!NEED.categories.includes(BOOKS[isbn]?.category)) return "不在本期募集清单";
+      const capacity = demandCounts();
+      if (capacity.available <= state.draft.length) return "本期名额已满";
+      if ((capacity.byEdition[isbn] || 0) + addedCopies(isbn) >= NEED.maxSameEdition) return "同版名额已满";
+      return "";
+    }
+
+    function canReserve() {
+      return state.draft.length >= MIN_BOOKS && state.draft.length <= demandCounts().available;
     }
 
     function render() {
       const institution = state.view === "institution";
       const atHome = state.view === "home";
+      const addingBooks = state.view === "books";
+      const donorScreen = atHome || addingBooks || state.view === "demand";
       const heading = {
-        home: "一块捐书", calendar: "好事日历", books: "挑选图书", pickup: "确认预约",
+        home: "一块捐书", calendar: "好事日历", demand: "还缺什么书呢？", books: "一块捐书", pickup: "确认预约",
         orders: "我的捐书", institution: "机构演示"
       }[state.view];
-      const back = { home: "calendar", books: "home", pickup: "books", institution: "orders" }[state.view];
+      const back = { home: "calendar", demand: "home", books: "home", pickup: "books", institution: "orders" }[state.view];
+      const mainClass = atHome ? "home-content" : addingBooks ? "books-content" : "";
       app.innerHTML = `
         <aside class="tools" aria-label="演示控制">
           <span>演示控制</span>
           ${button(institution ? "返回捐书人" : "机构演示", `data-view="${institution ? "orders" : "institution"}"`, "plain compact")}
           ${button("重置演示", 'data-action="reset"', "plain compact")}
         </aside>
-        <section class="phone${atHome ? " home-screen" : ""}">
+        <section class="phone${donorScreen ? " home-screen" : ""}">
           <header class="top">
             ${back ? button(atHome ? "好事日历" : "返回", `data-view="${back}"`, "plain compact") : "<span></span>"}
             <h1>${heading}</h1>
-            ${atHome ? button("我的捐书", 'data-view="orders"', "plain compact home-records") : '<span class="mode">产品演示</span>'}
+            ${atHome || addingBooks ? button("我的捐书", 'data-view="orders"', "plain compact home-records") : '<span class="mode">产品演示</span>'}
           </header>
-          <main${atHome ? ' class="home-content"' : ""}>
-            ${{ home: renderHome, calendar: renderCalendar, books: renderBooks, pickup: renderPickup,
+          <main class="${mainClass}">
+            ${{ home: renderHome, calendar: renderCalendar, demand: renderDemand, books: renderBooks, pickup: renderPickup,
               orders: renderOrders, institution: renderInstitution }[state.view]()}
           </main>
-          ${atHome || institution || state.view === "calendar" ? "" : `<nav class="tabs" aria-label="捐书导航">
+          ${donorScreen || institution || state.view === "calendar" ? "" : `<nav class="tabs" aria-label="捐书导航">
             ${button("捐书", `data-view="home" ${state.view !== "orders" ? 'aria-current="page"' : ""}`)}
             ${button("我的捐书", `data-view="orders" ${state.view === "orders" ? 'aria-current="page"' : ""}`)}
           </nav>`}
         </section>`;
     }
 
-    function renderHome() {
-      const count = priorityCounts();
+    function demandLabel(count) {
       const remaining = Math.max(0, NEED.target - count.received);
-      const availability = count.held ? `可约 ${count.available} 本` : `还缺 ${remaining} 本`;
-      const needCount = remaining === 0 ? "已补齐" : count.available === 0 ? "已约满" : availability;
+      if (!remaining) return "已补齐";
+      if (!count.available) return "已约满";
+      return count.held ? `可约 ${count.available} 本` : `还缺 ${remaining} 本`;
+    }
+
+    function renderDonationSteps(addingBooks = false) {
+      return `<ol class="donation-steps${addingBooks ? " in-progress" : ""}" aria-label="捐书流程">
+        <li ${addingBooks ? 'aria-current="step"' : ""}><span class="step-icon" aria-hidden="true">▤</span>添加图书</li>
+        <li><span class="step-icon" aria-hidden="true">⌂</span>上门取件</li>
+        <li><span class="step-icon" aria-hidden="true">✓</span>机构验收</li>
+        <li><span class="step-icon" aria-hidden="true">▣</span>项目点签收</li>
+      </ol>`;
+    }
+
+    function renderHome() {
+      const count = demandCounts();
       return `<section class="home-intro">
         <h2>让知识流动起来</h2>
         <p class="signed-count">本期已签收 <strong>${count.received}</strong> 本</p>
       </section>
-      <ol class="donation-steps" aria-label="捐书流程">
-        <li><span class="step-icon" aria-hidden="true">▤</span>添加图书</li>
-        <li><span class="step-icon" aria-hidden="true">⌂</span>上门取件</li>
-        <li><span class="step-icon" aria-hidden="true">✓</span>机构验收</li>
-        <li><span class="step-icon" aria-hidden="true">▣</span>项目点签收</li>
-      </ol>
-      <section class="need-bar" aria-label="图书缺口">
-        <span class="need-label">缺书</span><strong>低年级自然科普绘本</strong>
-        <span class="need-count">${needCount}</span>
-      </section>
+      ${renderDonationSteps()}
+      ${button(`<span>还缺什么书呢？</span><span class="need-count">${demandLabel(count)}</span>`, 'data-view="demand"', "need-bar")}
       <div class="home-actions">
         ${renderLookupForm()}
         <p class="home-minimum">3 本起捐</p>
         ${state.draft.length ? button(`待捐清单（${state.draft.length}）`, 'data-view="books"') : ""}
       </div>`;
+    }
+
+    function renderDemand() {
+      return `<section class="card">
+        <div class="line"><h2>本期募集清单</h2><span class="detail">${demandLabel(demandCounts())}</span></div>
+        <ul class="need-categories">${NEED.categories.map(category => `<li>${category}</li>`).join("")}</ul>
+        ${button("输入 ISBN 添加图书", 'data-view="books"', "primary full")}
+      </section>`;
     }
 
     function renderCalendar() {
@@ -302,17 +330,22 @@
     }
 
     function renderBooks() {
-      const plan = planDraft();
-      const plansById = new Map(plan.map(copy => [copy.id, copy.plan]));
-      return `<section class="card">
+      const remaining = MIN_BOOKS - state.draft.length;
+      const groups = new Map();
+      for (const copy of state.draft) {
+        const group = groups.get(copy.isbn) || [];
+        group.push(copy);
+        groups.set(copy.isbn, group);
+      }
+      return `${renderDonationSteps(true)}
+      <section class="book-search">
         ${renderLookupForm()}
         <div id="lookup-result" aria-live="polite">${renderLookup()}</div>
       </section>
       <section class="card">
-        <div class="line"><h2>待捐清单</h2>${tag(`可预约 ${plan.length} 册`, plan.length >= MIN_BOOKS ? "good" : "")}</div>
-        ${state.draft.map(copy => renderDraftCopy(copy, plansById.get(copy.id))).join("")}
-        ${plan.length < MIN_BOOKS ? `<p class="detail">还需 ${MIN_BOOKS - plan.length} 册。</p>` : ""}
-        ${button("模拟预约取件", `data-view="pickup" ${plan.length < MIN_BOOKS ? "disabled" : ""}`, "primary full")}
+        <h2 class="book-summary">已添加 ${state.draft.length} 本图书${remaining > 0 ? `，还差 <strong>${remaining}</strong> 本` : ""}</h2>
+        ${[...groups].map(([isbn, copies]) => renderDraftGroup(isbn, copies)).join("")}
+        ${canReserve() ? button("模拟预约取件", 'data-view="pickup"', "primary full") : ""}
       </section>`;
     }
 
@@ -321,57 +354,55 @@
       if (!result) return "";
       if (result.status === "invalid") return '<p class="error">ISBN-13 无效，请核对号码。</p>';
       if (result.status === "loading") return '<p class="detail">正在查询 Open Library…</p>';
-      const copies = state.draft.filter(copy => copy.isbn === result.isbn && !copy.removed).length;
-      const book = BOOKS[result.isbn];
-      if (!book) {
-        const catalog = result.book;
-        const description = catalog
-          ? `<h3 class="break">${escapeHtml(catalog.title)}</h3>
-            <p class="detail break">${escapeHtml([catalog.author, "Open Library"].filter(Boolean).join(" · "))}</p>
-            ${catalog.subjects.length ? `<p class="detail break">主题 · ${escapeHtml(catalog.subjects.join("、"))}</p>` : ""}`
-          : `<p>${result.status === "missing" ? "书库未收录" : "在线书库暂不可用"}</p>`;
-        return `<div class="box">${description}
-          <div class="actions">${button(copies ? "再加 1 册待核对" : "加入待核对", 'data-action="add"')}</div></div>`;
+      const localBook = BOOKS[result.isbn];
+      if (localBook) {
+        const error = matchError(result.isbn);
+        return error ? `<div class="box"><h3>${escapeHtml(localBook.title)}</h3><p class="error">${error}</p></div>` : "";
       }
-      const capacity = priorityCounts();
-      const alreadyPlanned = planDraft().filter(copy => copy.plan === "priority");
-      const sameEdition = alreadyPlanned.filter(copy => copy.isbn === result.isbn).length + (capacity.byEdition[result.isbn] || 0);
-      const matches = book.priority && capacity.available > alreadyPlanned.length && sameEdition < NEED.maxSameEdition;
-      const reason = matches ? "符合年级和主题要求。"
-        : book.priority ? "优先名额或同版额度已满。" : "";
-      return `<div class="box"><h3>${book.title}</h3><p class="detail">${book.category} · ${result.isbn}</p>
-        ${tag(matches ? "符合本期需求" : "可常规捐赠", matches ? "good" : "")}
-        ${reason ? `<p class="detail">${reason}</p>` : ""}
-        <div class="actions">
-          ${button(copies ? `确认再加 1 册（已有 ${copies} 册）` : "加入清单", 'data-action="add"', "primary")}
-        </div></div>`;
+      const catalog = result.book;
+      if (!catalog) return `<p class="error">${result.status === "missing" ? "书库未收录" : "在线书库暂不可用"}</p>`;
+      return `<div class="box">
+        <h3 class="break">${escapeHtml(catalog.title)}</h3>
+        <p class="detail break">${escapeHtml([catalog.author, "Open Library", ...catalog.subjects].filter(Boolean).join(" · "))}</p>
+        <p class="error">不在本期募集清单</p>
+      </div>`;
     }
 
-    function renderDraftCopy(copy, plan) {
-      const book = BOOKS[copy.isbn];
-      const status = copy.removed ? tag("因书况移出", "warn") : !book ? tag("待核对", "warn")
-        : plan === "priority" ? tag("符合本期需求", "good") : tag("可常规捐赠");
-      return `<article class="entry"><div class="line"><h3 class="break">${escapeHtml(book?.title || copy.title || copy.isbn)}</h3>${status}</div>
-        <p class="detail">第 ${copy.id} 册 · ${copy.isbn}</p>
+    function renderDraftGroup(isbn, copies) {
+      const title = escapeHtml(BOOKS[isbn].title);
+      return `<article class="entry book-row">
+        <span class="book-cover" aria-hidden="true"></span>
+        <div><h3 class="break">${title}</h3><p class="detail break">ISBN ${isbn}</p>
+          <p class="detail">数量 ${copies.length}</p></div>
+        ${button("移除", `data-action="remove" data-copy="${copies.at(-1).id}" aria-label="移除 1 本${title}"`, "plain compact")}
+      </article>`;
+    }
+
+    function openMatchDialog(isbn) {
+      const dialog = document.createElement("dialog");
+      dialog.setAttribute("aria-labelledby", "match-heading");
+      dialog.setAttribute("aria-describedby", "match-reward");
+      dialog.innerHTML = `<div class="match-content">
+        <span class="match-flower" aria-hidden="true">✿</span>
+        <h2 id="match-heading">恭喜您，这本书符合要求</h2>
+        <p>${escapeHtml(BOOKS[isbn].title)}</p>
+        <p id="match-reward">验收通过后，您将获得小红花奖励。</p>
         <div class="actions">
-          ${book ? button(copy.removed ? "恢复到清单" : "书况不符", `data-action="condition" data-copy="${copy.id}"`, "plain compact") : ""}
-          ${button("删除", `data-action="remove" data-copy="${copy.id}"`, "plain compact")}
-        </div></article>`;
+          ${button("取消", 'data-action="close-match"', "plain")}
+          ${button(addedCopies(isbn) ? "再加 1 本" : "加入清单", 'data-action="add" autofocus', "primary")}
+        </div>
+      </div>`;
+      app.append(dialog);
+      dialog.addEventListener("close", () => dialog.remove(), { once: true });
+      dialog.showModal();
     }
 
     function renderPickup() {
-      const plan = planDraft();
-      const priority = plan.filter(copy => copy.plan === "priority").length;
       return `<section class="card">
         <h2>核对箱内图书</h2>
-        <div class="box">
-          <p>优先募集 <strong>${priority} 册</strong> · 常规分配 <strong>${plan.length - priority} 册</strong></p>
-          <p class="detail">${priority ? `${NEED.project}暂留 ${priority} 个名额，` : ""}实际去向以到仓验收和签收为准。</p>
-        </div>
-        ${plan.map(copy => `<div class="line entry"><span>${BOOKS[copy.isbn].title}</span>${tag(copy.plan === "priority" ? "优先募集" : "常规分配", copy.plan === "priority" ? "good" : "")}</div>`).join("")}
-        <label class="check"><input id="self-check" type="checkbox" ${state.selfChecked ? "checked" : ""}>
-          <span>我已确认清单与箱内一致，书页完整、无污渍，并同意按上述范围分配。</span></label>
-        ${button("确认模拟预约", `id="reserve" data-action="reserve" ${state.selfChecked && plan.length >= MIN_BOOKS ? "" : "disabled"}`, "primary full")}
+        <p class="detail">${state.draft.length} 本 · 送往${NEED.project}，由机构验收</p>
+        ${state.draft.map(copy => `<p class="entry">${escapeHtml(BOOKS[copy.isbn].title)}</p>`).join("")}
+        ${button("确认模拟预约", `data-action="reserve" ${canReserve() ? "" : "disabled"}`, "primary full")}
       </section>`;
     }
 
@@ -379,8 +410,7 @@
       const order = findOrder(state.orderId) || state.orders.at(-1);
       if (!order) return `<section class="card"><h2>暂无捐书记录</h2>
         ${button("去捐书", 'data-view="home"', "primary full")}</section>`;
-      const priority = order.copies.filter(copy => copy.plan === "priority" && copy.received === true).length;
-      const regular = order.copies.filter(copy => copy.plan === "regular" && copy.received === true).length;
+      const received = order.copies.filter(copy => copy.received === true).length;
       const failed = order.copies.filter(copy => copy.inspection === "fail" || copy.received === false).length;
       const activeStep = { reserved: 0, checking: 1, inspected: 1, rejected: 1, dispatched: 2, signed: 3, unreceived: 3 }[order.status];
       const steps = ["已预约", "机构验收", "批次分配", order.status === "unreceived" ? "项目点未接收" : "项目点签收"];
@@ -395,12 +425,11 @@
       <section class="card">
         <h3>图书去向</h3>
         ${order.status === "signed" || order.status === "unreceived" ? `<dl class="stats">
-          <div><dd>${priority} 册</dd><dt>补上需求</dt></div>
-          <div><dd>${regular} 册</dd><dt>常规签收</dt></div>
+          <div><dd>${order.copies.length} 册</dd><dt>预约图书</dt></div>
+          <div><dd>${received} 册</dd><dt>补上需求</dt></div>
           <div><dd>${failed} 册</dd><dt>未接收</dt></div></dl>` : ""}
-        ${order.batch ? `<p class="detail break">批次 ${escapeHtml(order.batch.id)}</p>` : ""}
-        ${order.copies.map(copy => `<article class="entry"><div class="line"><h3>${BOOKS[copy.isbn].title}</h3>
-          ${tag(copy.plan === "priority" ? "优先募集" : "常规分配", copy.plan === "priority" ? "good" : "")}</div>
+        ${order.batch ? `<p class="detail break">批次 ${escapeHtml(order.batch)}</p>` : ""}
+        ${order.copies.map(copy => `<article class="entry"><h3>${BOOKS[copy.isbn].title}</h3>
           <p class="detail break">第 ${copy.id} 册 · ${describeCopy(order, copy)}</p></article>`).join("")}
         ${order.copies.some(copy => copy.inspection === "pass") ? '<p class="box">✿ 获得 1 朵示例小红花</p>' : ""}
       </section>`;
@@ -412,9 +441,9 @@
       if (copy.inspection === "review") return `待复核 · ${escapeHtml(copy.reason)}`;
       if (!copy.inspection) return "待到仓检查";
       if (!order.batch) return "验收通过，待分配";
-      const destination = escapeHtml(order.batch[copy.plan]);
+      const destination = NEED.project;
       if (copy.received === false) return `${destination}未接收`;
-      if (copy.received === true) return `${destination}已签收${copy.plan === "priority" ? "，补上本期需求" : ""}`;
+      if (copy.received === true) return `${destination}已签收`;
       return `${destination}待签收`;
     }
 
@@ -428,7 +457,7 @@
       if (!order) return '<section class="card"><h2>暂无待处理订单</h2><p class="detail">请先在捐书端提交模拟预约。</p></section>';
       return `<section class="card">
         ${renderOrderSelect(order, "institution-order")}
-        <p class="detail">${order.selfChecked ? "寄前自查已确认 · " : ""}共 ${order.copies.length} 册</p>
+        <p class="detail">共 ${order.copies.length} 册</p>
         <h2>${STATUS[order.status]}</h2>
       </section>
       ${order.status === "reserved" || order.status === "checking" ? renderInspection(order) : ""}
@@ -458,15 +487,11 @@
     }
 
     function renderAllocation(order) {
-      const passed = order.copies.filter(copy => copy.inspection === "pass");
-      const priority = passed.filter(copy => copy.plan === "priority").length;
-      const regular = passed.length - priority;
+      const passed = order.copies.filter(copy => copy.inspection === "pass").length;
       return `<form class="card" id="allocation-form">
         <h3>分配批次</h3>
         <label class="field">批次编号<input name="batch" maxlength="30" required></label>
-        ${priority ? `<p class="box detail">优先募集 ${priority} 册 · ${NEED.project}</p>` : ""}
-        ${regular ? `<label class="field">常规分配 ${regular} 册 · 接收项目点
-          <input name="regular" maxlength="30" required></label>` : ""}
+        <p>${NEED.project} · ${passed} 册</p>
         <p class="error" id="form-error" role="alert"></p>
         <button class="btn primary full" type="submit">确认分配并模拟发运</button>
       </form>`;
@@ -474,20 +499,16 @@
 
     function renderSigning(order) {
       return `<form class="card" id="signing-form">
-        <h3>项目点签收</h3><p class="detail break">批次 ${escapeHtml(order.batch.id)} · 勾选实际签收的图书</p>
+        <h3>项目点签收</h3><p class="detail break">${NEED.project} · 批次 ${escapeHtml(order.batch)}</p>
         ${order.copies.filter(copy => copy.inspection === "pass").map(copy =>
           `<label class="check entry" style="display:flex"><input type="checkbox" name="received-${copy.id}" checked>
-            <span><strong>${BOOKS[copy.isbn].title}</strong><br><span class="detail break">第 ${copy.id} 册 · ${escapeHtml(order.batch[copy.plan])}</span></span></label>`).join("")}
+            <span><strong>${BOOKS[copy.isbn].title}</strong><br><span class="detail">第 ${copy.id} 册</span></span></label>`).join("")}
         <button class="btn primary full" type="submit">确认模拟签收结果</button>
       </form>`;
     }
 
     function go(view) {
-      state.view = view;
-      if (view === "pickup") {
-        if (planDraft().length < MIN_BOOKS) state.view = "books";
-        state.selfChecked = false;
-      }
+      state.view = view === "pickup" && !canReserve() ? "books" : view;
       if (view === "institution") state.institutionId = state.orderId || state.institutionId;
       render();
       window.scrollTo(0, 0);
@@ -537,6 +558,7 @@
       if (state.view === "home") go("books");
       else updateLookupResult();
       document.querySelector("#isbn").focus({ preventScroll: true });
+      if (result.status === "local" && !matchError(isbn)) openMatchDialog(isbn);
       if (result.status !== "loading") return;
 
       const request = new AbortController();
@@ -557,8 +579,8 @@
 
     function addCopy() {
       const result = state.lookup;
-      if (!result || result.status === "loading" || result.status === "invalid") return;
-      state.draft.push({ id: state.nextCopy++, isbn: result.isbn, title: result.book?.title, removed: false });
+      if (result?.status !== "local" || matchError(result.isbn)) return;
+      state.draft.push({ id: state.nextCopy++, isbn: result.isbn });
       state.lookup = null;
       state.input = "";
       render();
@@ -566,15 +588,13 @@
     }
 
     function reserve() {
-      const copies = planDraft();
-      if (state.view !== "pickup" || !state.selfChecked || copies.length < MIN_BOOKS) return;
+      if (state.view !== "pickup" || !canReserve()) return;
       const id = `DS-${String(state.orders.length + 1).padStart(3, "0")}`;
       state.orders.push({
-        id, status: "reserved", batch: null, selfChecked: state.selfChecked,
-        copies: copies.map(copy => ({ ...copy, inspection: null, reason: "", received: null }))
+        id, status: "reserved", batch: null,
+        copies: state.draft.map(copy => ({ ...copy, inspection: null, reason: "", received: null }))
       });
       state.draft = [];
-      state.selfChecked = false;
       state.orderId = state.institutionId = id;
       go("orders");
     }
@@ -601,12 +621,11 @@
     function saveAllocation(order, data) {
       if (order.status !== "inspected") return;
       const id = String(data.get("batch") || "").trim();
-      const regular = String(data.get("regular") || "").trim();
-      if (!id || (data.has("regular") && !regular)) {
-        document.querySelector("#form-error").textContent = "请填写批次编号和接收项目点。";
+      if (!id) {
+        document.querySelector("#form-error").textContent = "请填写批次编号。";
         return;
       }
-      order.batch = { id, priority: NEED.project, regular };
+      order.batch = id;
       order.status = "dispatched";
       go("institution");
     }
@@ -638,12 +657,7 @@
       const institutionOrder = findOrder(state.institutionId);
       switch (control.dataset.action) {
         case "add": addCopy(); break;
-        case "condition": {
-          const copy = state.draft.find(item => item.id === copyId);
-          if (copy) copy.removed = !copy.removed;
-          render();
-          break;
-        }
+        case "close-match": control.closest("dialog").close(); break;
         case "remove":
           state.draft = state.draft.filter(copy => copy.id !== copyId);
           render();
@@ -687,10 +701,6 @@
 
     app.addEventListener("change", event => {
       const field = event.target;
-      if (field.id === "self-check") {
-        state.selfChecked = field.checked;
-        document.querySelector("#reserve").disabled = !field.checked || planDraft().length < MIN_BOOKS;
-      }
       if (field.id === "receipt-order") {
         state.orderId = field.value;
         render();
